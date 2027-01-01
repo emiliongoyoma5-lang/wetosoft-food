@@ -10,7 +10,7 @@ export interface ActivationResult {token:string;licenseId:string;tenantId:string
 export class LicensingApiError extends Error {
   constructor(message:string,public readonly status:number,public readonly code:string){super(message);this.name='LicensingApiError'}
 }
-function endpoint(config:LicensingConfig,path:string){return `${config.apiBaseUrl.replace(/\\/+$/,'')}/${path.replace(/^\\/+/, '')}`}
+function endpoint(config:LicensingConfig,path:string){const base=config.apiBaseUrl.split('/').filter(Boolean).join('/');const origin=config.apiBaseUrl.startsWith('https://')?'https://':config.apiBaseUrl.startsWith('http://')?'http://':'';return `${origin}${base.replace(/^(https?:\/\/)/,'')}/${path.split('/').filter(Boolean).join('/')}`}
 async function requestJson<T>(url:string,init:RequestInit={}):Promise<T>{
   const response=await fetch(url,{...init,headers:{'content-type':'application/json',...init.headers},cache:'no-store'});
   const body=await response.json().catch(()=>({})) as Record<string,unknown>;
