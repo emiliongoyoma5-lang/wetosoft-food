@@ -88,9 +88,6 @@ export default function App() {
           if (!publicKey || (!isNetworkFailure(error) && !isTemporaryServerFailure(error))) throw error;
         }
 
-        const claims = await verifyLicenseToken(saved.token, publicKey!, config, installationId);
-        if (!alive) return;
-
         try {
           const status = await getLicenseStatus(config, saved.licenseId, installationId);
           if (status.status !== 'ACTIVE') {
@@ -102,27 +99,23 @@ export default function App() {
             });
             return;
           }
-          try {
-            const renewed = await refreshLicense(config, saved.licenseId, installationId);
-            const refreshedClaims = await verifyLicenseToken(renewed.token, publicKey!, config, installationId);
-            await saveStoredLicense({
-              token: renewed.token,
-              licenseId: renewed.licenseId,
-              tenantId: refreshedClaims.tenantId,
-              expiresAt: renewed.expiresAt,
-              savedAt: new Date().toISOString()
-            });
-            if (alive) setView({ screen: 'ready', claims: refreshedClaims, connection: 'online' });
-          } catch (error) {
-            if (isNetworkFailure(error) || isTemporaryServerFailure(error)) {
-              if (alive) setView({ screen: 'ready', claims, connection: 'offline' });
-            } else {
-              throw error;
-            }
-          }
+          // O servidor pode ter renovado a licença depois de o token local expirar.
+          // Por isso, primeiro tentamos obter uma autorização atualizada online.
+          const renewed = await refreshLicense(config, saved.licenseId, installationId);
+          const refreshedClaims = await verifyLicenseToken(renewed.token, publicKey!, config, installationId);
+          await saveStoredLicense({
+            token: renewed.token,
+            licenseId: renewed.licenseId,
+            tenantId: refreshedClaims.tenantId,
+            expiresAt: renewed.expiresAt,
+            savedAt: new Date().toISOString()
+          });
+          if (alive) setView({ screen: 'ready', claims: refreshedClaims, connection: 'online' });
         } catch (error) {
           if (isNetworkFailure(error) || isTemporaryServerFailure(error)) {
-            if (alive) setView({ screen: 'ready', claims, connection: 'offline' });
+            // Offline só é permitido se a autorização previamente guardada ainda for válida.
+            const cachedClaims = await verifyLicenseToken(saved.token, publicKey!, config, installationId);
+            if (alive) setView({ screen: 'ready', claims: cachedClaims, connection: 'offline' });
           } else {
             throw error;
           }
