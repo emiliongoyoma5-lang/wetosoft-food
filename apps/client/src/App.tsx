@@ -85,7 +85,7 @@ export default function App() {
           publicKey = await fetchPublicSigningKey(config);
           await saveCachedPublicKey(publicKey);
         } catch (error) {
-          if (!publicKey) throw error;
+          if (!publicKey || (!isNetworkFailure(error) && !isTemporaryServerFailure(error))) throw error;
         }
 
         const claims = await verifyLicenseToken(saved.token, publicKey!, config, installationId);
