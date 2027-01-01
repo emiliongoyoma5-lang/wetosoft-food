@@ -1,0 +1,13 @@
+{
+  "name":"wetosoft-food",
+  "private":true,
+  "version":"0.1.0",
+  "type":"module",
+  "engines":{"node":">=24"},
+  "workspaces":["apps/*","packages/*"],
+  "scripts":{
+    "dev":"npm run dev --workspace @wetosoft/food-client",
+    "build":"npm run build --workspace @wetosoft/food-client",
+    "typecheck":"npm run typecheck --workspace @wetosoft/food-client"
+  }
+}
