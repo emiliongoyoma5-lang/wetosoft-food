@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   activateLicense,
   createInstallationId,
@@ -136,7 +136,7 @@ export default function App() {
     return () => { alive = false; };
   }, []);
 
-  async function handleActivation(event: React.FormEvent<HTMLFormElement>) {
+  async function handleActivation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
     if (!config.apiBaseUrl) {
