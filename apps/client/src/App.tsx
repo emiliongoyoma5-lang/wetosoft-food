@@ -6,6 +6,7 @@ import {
   getCachedPublicKey,
   getLicenseStatus,
   getStoredLicense,
+  LicensingApiError,
   refreshLicense,
   saveCachedPublicKey,
   saveStoredLicense,
@@ -29,6 +30,9 @@ const config: LicensingConfig = {
 
 function isNetworkFailure(error: unknown): boolean {
   return error instanceof Error && error.message === 'LICENSING_NETWORK_UNAVAILABLE';
+}
+function isTemporaryServerFailure(error: unknown): boolean {
+  return error instanceof LicensingApiError && error.status >= 500;
 }
 function friendlyError(error: unknown): string {
   const code = error instanceof Error ? error.message : 'UNKNOWN_ERROR';
@@ -110,14 +114,14 @@ export default function App() {
             });
             if (alive) setView({ screen: 'ready', claims: refreshedClaims, connection: 'online' });
           } catch (error) {
-            if (isNetworkFailure(error)) {
+            if (isNetworkFailure(error) || isTemporaryServerFailure(error)) {
               if (alive) setView({ screen: 'ready', claims, connection: 'offline' });
             } else {
               throw error;
             }
           }
         } catch (error) {
-          if (isNetworkFailure(error)) {
+          if (isNetworkFailure(error) || isTemporaryServerFailure(error)) {
             if (alive) setView({ screen: 'ready', claims, connection: 'offline' });
           } else {
             throw error;
@@ -150,11 +154,13 @@ export default function App() {
     }
     setSubmitting(true);
     setView({ screen: 'checking', message: 'A contactar o servidor e a validar o código…' });
+    let activationRequestStarted = false;
     try {
       const installationId = createInstallationId();
       // Obter e guardar a chave pública ANTES de consumir o código de ativação.
       const publicKey = await fetchPublicSigningKey(config);
       await saveCachedPublicKey(publicKey);
+      activationRequestStarted = true;
       const result = await activateLicense(config, code, installationId);
       const claims = await verifyLicenseToken(result.token, publicKey, config, installationId);
       await saveStoredLicense({
@@ -170,7 +176,9 @@ export default function App() {
       setView({
         screen: 'activation',
         error: error instanceof Error && error.message === 'LICENSING_NETWORK_UNAVAILABLE'
-          ? 'Sem ligação ao servidor. O código não foi enviado. Verifique a internet e tente novamente.'
+          ? activationRequestStarted
+            ? 'A ligação caiu durante a ativação. A resposta pode ter-se perdido; tente novamente neste mesmo dispositivo com o mesmo código. O servidor permite repetir a ativação com segurança.'
+            : 'Sem ligação ao servidor. O código ainda não foi enviado. Verifique a internet e tente novamente.'
           : friendlyError(error)
       });
     } finally {
